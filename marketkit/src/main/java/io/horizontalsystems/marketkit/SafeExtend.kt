@@ -52,12 +52,13 @@ object SafeExtend {
     }
 
     fun String?.isSafeIcon(): Boolean {
-        return this?.endsWith("safe-coin@3x.png") ==true
-                || this?.endsWith("safe4-coin@3x.png") ==true
-                || this?.contains("custom-safe4-coin") ==true
-                || this?.contains("0x96f59c9d155d598d4f895f07dd6991ccb5fa7dc7", true) ==true
-                || this?.contains("0x3a5557ad6fa16699dd56fd0e418c70c83e42240a", true) ==true
-                || this?.contains("0xe0d3ff9b473976855b2242a1a022ac66f980ce50", true) ==true
+        // Only the known SAFE / SAFE4 CDN placeholders — never match real SRC20 logos
+        // (file://, anwang.com static_assets, or CDN URLs that merely contain "custom-safe4-coin").
+        return this?.endsWith("safe-coin@3x.png") == true
+                || this?.endsWith("safe4-coin@3x.png") == true
+                || this?.contains("0x96f59c9d155d598d4f895f07dd6991ccb5fa7dc7", true) == true
+                || this?.contains("0x3a5557ad6fa16699dd56fd0e418c70c83e42240a", true) == true
+                || this?.contains("0xe0d3ff9b473976855b2242a1a022ac66f980ce50", true) == true
     }
 
     fun Coin.isSafeFour(): Boolean {

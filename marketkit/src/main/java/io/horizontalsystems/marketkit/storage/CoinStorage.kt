@@ -194,7 +194,7 @@ class CoinStorage(val marketDatabase: MarketDatabase) {
             // insert safe
             val safeCoin = Coin("safe-coin", "SAFE", "SAFE",0,"safe-anwang", "")
             val safe4Coin = Coin("safe4-coin", "SAFE", "SAFE",0,"safe-anwang", "")
-            val safe4USDTCoin = Coin("Safe4USDT", "SAFE", "USDT",0,"safe-anwang", "")
+            val safe4USDTCoin = Coin("Safe4USDT", "Safe4USDT", "USDT", 3, "safe-anwang", null)
 //            val safeErc = Coin("safe-coin", "SAFE", "SAFE",20,"safe-anwang")
 //            val safeBep = Coin("custom_safe-erc20-SAFE", "SAFE", "SAFE",20,"safe-anwang")
             try {
@@ -271,7 +271,8 @@ class CoinStorage(val marketDatabase: MarketDatabase) {
         } else {
             SafeExtend.SAFE4_USDT_TESTNET_ADDRESS
         }
-        coinDao.insert(Coin("Safe4USDT", "SAFE", "USDT", 0, "safe-anwang", ""))
+        // Match initial_coins_list: name=Safe4USDT, code=USDT (title USDT / subtitle Safe4USDT)
+        coinDao.insert(Coin("Safe4USDT", "Safe4USDT", "USDT", 3, "safe-anwang", null))
         coinDao.removeToken("Safe4USDT", other)
         coinDao.insert(
             TokenEntity("Safe4USDT", "safe4-coin", "eip20", 6, current)
