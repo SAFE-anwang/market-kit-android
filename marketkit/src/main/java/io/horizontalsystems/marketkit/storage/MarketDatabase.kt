@@ -79,8 +79,13 @@ abstract class MarketDatabase : RoomDatabase() {
 
             // force db creation
             db.query("select 1", null)
+            db.coinDao().deleteTokensByCoinUid("0xmonero")
             db.coinDao().deleteCoin("0xmonero")
+            db.coinDao().deleteTokensByCoinUid("0xcert")
             db.coinDao().deleteCoin("0xcert")
+            // Heal TokenEntity rows left without Coin/Blockchain (Room @Relation crash).
+            db.coinDao().deleteOrphanTokensMissingCoin()
+            db.coinDao().deleteOrphanTokensMissingBlockchain()
             return db
         }
 

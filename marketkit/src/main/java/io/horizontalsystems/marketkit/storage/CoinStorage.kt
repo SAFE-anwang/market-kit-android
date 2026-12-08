@@ -60,7 +60,13 @@ class CoinStorage(val marketDatabase: MarketDatabase) {
 
     fun getToken(query: TokenQuery): Token? {
         val (whereClause, whereArgs) = filterByTokenQuery(query)
-        val sql = "SELECT * FROM TokenEntity WHERE $whereClause LIMIT 1"
+        val sql = """
+            SELECT `TokenEntity`.* FROM TokenEntity
+            INNER JOIN Coin ON `Coin`.`uid` = `TokenEntity`.`coinUid`
+            INNER JOIN BlockchainEntity ON `BlockchainEntity`.`uid` = `TokenEntity`.`blockchainUid`
+            WHERE $whereClause
+            LIMIT 1
+        """.trimIndent()
 
         return coinDao.getToken(SimpleSQLiteQuery(sql, whereArgs.toTypedArray()))?.token
     }
@@ -74,23 +80,36 @@ class CoinStorage(val marketDatabase: MarketDatabase) {
             val conditions = chunk.map { filterByTokenQuery(it) }
             val queriesStr = conditions.joinToString(" OR ") { it.first }
             val args = conditions.flatMap { it.second }
-            val sql = "SELECT * FROM TokenEntity WHERE $queriesStr"
-            coinDao.getTokens(SimpleSQLiteQuery(sql, args.toTypedArray())).map { it.token }
+            // INNER JOIN skips orphan TokenEntity rows (coin/blockchain missing) that would
+            // crash Room's non-null @Relation mapping on older schemas / partial deletes.
+            val sql = """
+                SELECT `TokenEntity`.* FROM TokenEntity
+                INNER JOIN Coin ON `Coin`.`uid` = `TokenEntity`.`coinUid`
+                INNER JOIN BlockchainEntity ON `BlockchainEntity`.`uid` = `TokenEntity`.`blockchainUid`
+                WHERE $queriesStr
+            """.trimIndent()
+            coinDao.getTokens(SimpleSQLiteQuery(sql, args.toTypedArray())).mapNotNull { it.token }
         }
     }
 
     fun getTokens(reference: String): List<Token> {
-        val sql = "SELECT * FROM TokenEntity WHERE `TokenEntity`.`reference` LIKE ?"
+        val sql = """
+            SELECT `TokenEntity`.* FROM TokenEntity
+            INNER JOIN Coin ON `Coin`.`uid` = `TokenEntity`.`coinUid`
+            INNER JOIN BlockchainEntity ON `BlockchainEntity`.`uid` = `TokenEntity`.`blockchainUid`
+            WHERE `TokenEntity`.`reference` LIKE ?
+        """.trimIndent()
 
-        return coinDao.getTokens(SimpleSQLiteQuery(sql, arrayOf("%$reference"))).map { it.token }
+        return coinDao.getTokens(SimpleSQLiteQuery(sql, arrayOf("%$reference"))).mapNotNull { it.token }
     }
 
     fun getTokens(blockchainType: BlockchainType, filter: String, limit: Int): List<Token> {
         val (whereClause, whereArgs) = filterWhereStatement(filter)
         val (orderByClause, orderByArgs) = filterOrderByStatement(filter)
         val sql = """
-            SELECT * FROM TokenEntity
-            JOIN Coin ON `Coin`.`uid` = `TokenEntity`.`coinUid`
+            SELECT `TokenEntity`.* FROM TokenEntity
+            INNER JOIN Coin ON `Coin`.`uid` = `TokenEntity`.`coinUid`
+            INNER JOIN BlockchainEntity ON `BlockchainEntity`.`uid` = `TokenEntity`.`blockchainUid`
             WHERE
               `TokenEntity`.`blockchainUid` = ?
               AND ($whereClause)
@@ -99,7 +118,7 @@ class CoinStorage(val marketDatabase: MarketDatabase) {
         """.trimIndent()
 
         val args = (listOf(blockchainType.uid) + whereArgs + orderByArgs).toTypedArray()
-        return coinDao.getTokens(SimpleSQLiteQuery(sql, args)).map { it.token }
+        return coinDao.getTokens(SimpleSQLiteQuery(sql, args)).mapNotNull { it.token }
     }
 
     fun getBlockchain(uid: String): Blockchain? =
@@ -120,8 +139,16 @@ class CoinStorage(val marketDatabase: MarketDatabase) {
     fun insertCoin(coin: Coin) =
         coinDao.insert(coin)
 
-    fun deleteCoin(coinUid: String) =
+    fun deleteCoin(coinUid: String) {
+        // Explicitly remove child tokens; CASCADE may not run if FKs were off historically.
+        coinDao.deleteTokensByCoinUid(coinUid)
         coinDao.deleteCoin(coinUid)
+    }
+
+    fun deleteOrphanTokens() {
+        coinDao.deleteOrphanTokensMissingCoin()
+        coinDao.deleteOrphanTokensMissingBlockchain()
+    }
 
     private fun filterByTokenQuery(query: TokenQuery): Pair<String, List<String>> {
         val (type, reference) = query.tokenType.values

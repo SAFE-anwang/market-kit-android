@@ -45,9 +45,11 @@ interface CoinDao {
     @Query("SELECT * FROM TokenEntity WHERE blockchainUid = :type and coinUid IN (:uids)")
     fun getTokenEntity(uids: List<String>, type: String): List<TokenEntity>
 
+    @Transaction
     @RawQuery
     fun getToken(query: SupportSQLiteQuery): TokenWrapper?
 
+    @Transaction
     @RawQuery
     fun getTokens(filter: SimpleSQLiteQuery): List<TokenWrapper>
 
@@ -72,6 +74,16 @@ interface CoinDao {
     @Query("DELETE FROM TokenEntity WHERE coinUid =:coinUid AND reference =:reference")
     fun removeToken(coinUid: String, reference: String)
 
+    @Query("DELETE FROM TokenEntity WHERE coinUid = :coinUid")
+    fun deleteTokensByCoinUid(coinUid: String)
+
+    /** Drop TokenEntity rows whose coin / blockchain was removed without CASCADE. */
+    @Query("DELETE FROM TokenEntity WHERE coinUid NOT IN (SELECT uid FROM Coin)")
+    fun deleteOrphanTokensMissingCoin()
+
+    @Query("DELETE FROM TokenEntity WHERE blockchainUid NOT IN (SELECT uid FROM BlockchainEntity)")
+    fun deleteOrphanTokensMissingBlockchain()
+
     data class FullCoinWrapper(
         @Embedded
         val coin: Coin,
@@ -87,7 +99,7 @@ interface CoinDao {
         val fullCoin: FullCoin
         get() = FullCoin(
             coin,
-            tokens.map { it.token(coin) }
+            tokens.mapNotNull { it.tokenOrNull(coin) }
         )
 
     }
@@ -96,14 +108,16 @@ interface CoinDao {
         @Embedded
         val tokenEntity: TokenEntity,
 
+        // Nullable: Room returns null when blockchainUid has no matching row (orphans).
         @Relation(
             parentColumn = "blockchainUid",
             entityColumn = "uid"
         )
-        val blockchainEntity: BlockchainEntity
+        val blockchainEntity: BlockchainEntity?
     ) {
 
-        fun token(coin: Coin): Token {
+        fun tokenOrNull(coin: Coin): Token? {
+            val blockchainEntity = blockchainEntity ?: return null
             val tokenType = if (tokenEntity.decimals != null) {
                 TokenType.fromType(
                     tokenEntity.type,
@@ -130,21 +144,26 @@ interface CoinDao {
         @Embedded
         val tokenEntity: TokenEntity,
 
+        // Nullable: orphan TokenEntity rows (coin deleted, FK not enforced) must not crash Room.
         @Relation(
             parentColumn = "coinUid",
             entityColumn = "uid"
         )
-        val coin: Coin,
+        val coin: Coin?,
 
         @Relation(
             parentColumn = "blockchainUid",
             entityColumn = "uid"
         )
-        val blockchainEntity: BlockchainEntity,
+        val blockchainEntity: BlockchainEntity?,
     ) {
 
-        val token: Token
-            get() = TokenEntityWrapper(tokenEntity, blockchainEntity).token(coin)
+        val token: Token?
+            get() {
+                val coin = coin ?: return null
+                val blockchainEntity = blockchainEntity ?: return null
+                return TokenEntityWrapper(tokenEntity, blockchainEntity).tokenOrNull(coin)
+            }
 
     }
 
