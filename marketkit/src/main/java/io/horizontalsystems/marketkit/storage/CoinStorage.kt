@@ -306,7 +306,11 @@ class CoinStorage(val marketDatabase: MarketDatabase) {
         )
     }
 
-    fun getTokenEntity(uids: List<String>, type: String): List<TokenEntity> =
-        coinDao.getTokenEntity(uids, type)
+    fun getTokenEntity(uids: List<String>, type: String): List<TokenEntity> {
+        if (uids.isEmpty()) return emptyList()
+        // :type takes one bind slot in addition to the uid list
+        val chunkSize = sqliteMaxVariableNumber - 1
+        return uids.chunked(chunkSize).flatMap { coinDao.getTokenEntity(it, type) }
+    }
 
 }
