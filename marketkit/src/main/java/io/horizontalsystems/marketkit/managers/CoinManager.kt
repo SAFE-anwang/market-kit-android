@@ -94,6 +94,8 @@ class CoinManager(
 
     fun ensureSafeFourUsdt() = storage.ensureSafeFourUsdt()
 
+    fun ensureSafeFourDisplay() = storage.ensureSafeFourDisplay()
+
 
     /*fun marketInfosSingle(coinUids: List<String>, currencyCode: String): Single<List<MarketInfo>> {
         // 获取Safe币价格

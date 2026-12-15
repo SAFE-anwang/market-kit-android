@@ -71,6 +71,12 @@ object SafeExtend {
     /** Testnet Safe4-USDT (safe4testnet.anwang.com). */
     const val SAFE4_USDT_TESTNET_ADDRESS = "0x5a9187804ae46c9809696a9c64c7d3d42307fef3"
 
+    /**
+     * Official SAFE SRC20 / WSAFE on Safe4 (native wrapper).
+     * Always lives under coin uid `safe4-coin` — never as a custom-safe4-coin row.
+     */
+    const val SAFE4_WSAFE_ADDRESS = "0x0000000000000000000000000000000000001101"
+
     val currentSafe4UsdtAddress: String
         get() = if (isSafe4TestNet) SAFE4_USDT_TESTNET_ADDRESS else SAFE4_USDT_ADDRESS
 
@@ -78,6 +84,11 @@ object SafeExtend {
         if (contract == null) return false
         return contract.equals(SAFE4_USDT_ADDRESS, ignoreCase = true)
                 || contract.equals(SAFE4_USDT_TESTNET_ADDRESS, ignoreCase = true)
+    }
+
+    fun isSafeWsafe(contract: String?): Boolean {
+        if (contract == null) return false
+        return contract.equals(SAFE4_WSAFE_ADDRESS, ignoreCase = true)
     }
 
     fun getCoinCode(code: String, contract: String? = null): String {

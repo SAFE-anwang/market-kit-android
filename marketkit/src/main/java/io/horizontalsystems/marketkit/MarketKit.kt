@@ -658,6 +658,8 @@ class MarketKit(
 
     fun ensureSafeFourUsdt() = coinManager.ensureSafeFourUsdt()
 
+    fun ensureSafeFourDisplay() = coinManager.ensureSafeFourDisplay()
+
     fun insertCoin(coin: Coin) = coinManager.insertCoin(coin)
 
     fun deleteCoin(coinUid: String) = coinManager.deleteCoin(coinUid)
